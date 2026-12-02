@@ -71,6 +71,146 @@ window.PORTFOLIO_DATA = {
     }
   ],
 
+  engineeringPrinciples: [
+    {
+      num: "01",
+      title: "Prove Parity Before Cutover",
+      body: "Define explicit contract invariants and verify calculations across live & historical data before committing a team to a rewrite."
+    },
+    {
+      num: "02",
+      title: "Zero-Downtime Operations",
+      body: "Modernize legacy runtimes (WebSphere → OpenShift, Ruby → Rust) through backward-compatible interfaces and safe rolling drains."
+    },
+    {
+      num: "03",
+      title: "AI Tooling With Guardrails",
+      body: "Encode domain review standards and expose read-only MCP impact tools so AI accelerates triage without mutating critical state."
+    },
+    {
+      num: "04",
+      title: "Tests & ADRs As First-Class Code",
+      body: "Treat architecture decision records, feature-parity tests, and self-healing storage recovery as core engineering deliverables."
+    }
+  ],
+
+  /**
+   * Senior/Staff Engineering RFCs & ADRs (illustrative code patterns paired with verified outcomes)
+   */
+  engineeringRfcs: [
+    {
+      id: "RFC-001",
+      status: "SHIPPED · ROOT",
+      org: "Root · Pricing Team",
+      title: "Proving Ruby-to-Rust Pricing Parity Across 7 Downstream Consumers",
+      outcome: "0 diffs across 6,966 live events · 384K+ rates verified · −5,994 lines removed",
+      problem:
+        "Legacy Ruby pricing workflows coupled three separate abstractions and a duplicate calculator across 7 downstream consumers. Regulatory adverse action notices and rate-capping required exact numerical parity before any production cutover could be approved.",
+      invariants:
+        "Defined 6 formal contract invariants across 3 markets before the team committed. Matched Ruby/Rust floating-point rounding and coverage minimums across 384K+ rates in 294 rating plans.",
+      tradeoffs:
+        "Instead of a risky big-bang rewrite, consolidated 3 legacy abstractions into 1 backward-compatible interface so every existing caller kept working while retiring 5,994 duplicate lines.",
+      verification:
+        "Shadow parity verification confirmed 0 differences across 6,966 live rate-capping events and uncovered a previously hidden legacy logging defect that dropped coverage factors for one state.",
+      codeFile: "parity_contract.rs (illustrative pattern)",
+      codeLang: "Rust",
+      codeHtml: `<span class="tok-com">// Illustrative shadow-parity invariant gate for Ruby -&gt; Rust cutover</span>
+<span class="tok-kw">pub struct</span> <span class="tok-ty">ParityReport</span> {
+    <span class="tok-kw">pub</span> plan_id: <span class="tok-ty">String</span>,
+    <span class="tok-kw">pub</span> invariants_passed: <span class="tok-ty">u8</span>, <span class="tok-com">// 6/6 required across 7 consumers</span>
+    <span class="tok-kw">pub</span> delta_cents: <span class="tok-ty">i64</span>,      <span class="tok-com">// exact 0 diff after float/min alignment</span>
+}
+
+<span class="tok-kw">pub fn</span> <span class="tok-fn">verify_rate_parity</span>(ruby: &amp;<span class="tok-ty">Quote</span>, rust: &amp;<span class="tok-ty">Quote</span>) -&gt; <span class="tok-ty">Result</span>&lt;<span class="tok-ty">ParityReport</span>, <span class="tok-ty">InvariantErr</span>&gt; {
+    <span class="tok-fn">assert_coverage_minimums</span>(ruby, rust)?;
+    <span class="tok-fn">assert_rounding_parity</span>(ruby.premium, rust.premium)?;
+    <span class="tok-fn">assert_state_factors_logged</span>(rust)?; <span class="tok-com">// catches silent legacy log drop</span>
+    <span class="tok-ty">Ok</span>(<span class="tok-ty">ParityReport</span> { plan_id: rust.plan.clone(), invariants_passed: <span class="tok-num">6</span>, delta_cents: <span class="tok-num">0</span> })
+}`
+    },
+    {
+      id: "RFC-002",
+      status: "SHIPPED · ROOT",
+      org: "Root · AI Engineering Tooling",
+      title: "Read-Only 20-Tool MCP Server & Automated Pricing Triage Agent",
+      outcome: "Uncovered silent policy-rewrite failure on Run #1 · −88% daily alerts",
+      problem:
+        "High-severity pricing alerts, credit-tier defects, and stuck-renewal backlogs required slow cross-service manual investigation across rating plans, logs, and pull requests.",
+      invariants:
+        "Strict read-only MCP boundary (zero mutating tools) for safe rating-plan impact analysis; pricing review standards encoded directly into an AI code-review workflow.",
+      tradeoffs:
+        "Chose 20 narrow, deterministic read-only MCP tools over a single unconstrained query tool so engineers and agents get auditable, low-hallucination blast-radius answers.",
+      verification:
+        "On its very first production run, the failure-triage agent grouped and ranked incidents and surfaced a previously silent failure in policy rewrite jobs; tracing discarded retryable renewal errors cut daily alerts by 88%.",
+      codeFile: "mcp_tool_policy.json (illustrative schema)",
+      codeLang: "MCP / JSON",
+      codeHtml: `{
+  <span class="tok-str">"server"</span>: <span class="tok-str">"pricing-impact-mcp"</span>,
+  <span class="tok-str">"access_policy"</span>: <span class="tok-str">"READ_ONLY"</span>,
+  <span class="tok-str">"registered_tools"</span>: <span class="tok-num">20</span>,
+  <span class="tok-str">"triage_pipeline"</span>: {
+    <span class="tok-str">"step_1"</span>: <span class="tok-str">"cluster_and_rank_pricing_failures"</span>,
+    <span class="tok-str">"step_2"</span>: <span class="tok-str">"surface_silent_policy_rewrite_anomalies"</span>,
+    <span class="tok-str">"step_3"</span>: <span class="tok-str">"enforce_pricing_pr_review_standards"</span>
+  },
+  <span class="tok-str">"verified_impact"</span>: <span class="tok-str">"Caught silent rewrite bug on run #1; mentored new SWE to independence"</span>
+}`
+    },
+    {
+      id: "RFC-003",
+      status: "SHIPPED · USAA",
+      org: "USAA · Personalization Team",
+      title: "100M+ Daily Kafka Streams & Zero-Downtime OpenShift Modernization",
+      outcome: "100M+ daily msgs · 14M+ members · 6.9x ROI · 0 unplanned downtime (1 yr+)",
+      problem:
+        "Legacy WebSphere infrastructure slowed deployments and complicated Kafka upgrades while personalization APIs had to serve 14M+ members with continuous reliability.",
+      invariants:
+        "Zero unplanned downtime across rolling infrastructure migrations, backward-compatible consumer upgrades, and a single source of truth for distributed front-end consumers.",
+      tradeoffs:
+        "Co-developed a centralized Personalization Rules Engine (6.9x ROI) alongside a configurable documentation-injection tool rather than duplicating business logic across front-end channels.",
+      verification:
+        "Led a third-party engineering team through the OpenShift migration, Kafka upgrades, and Java CI/CD modernization — retiring WebSphere while sustaining zero unplanned downtime over a full year.",
+      codeFile: "personalization_stream.java (illustrative pattern)",
+      codeLang: "Java / Spring Boot",
+      codeHtml: `<span class="tok-com">// Illustrative Spring Boot + Kafka consumer pattern for 100M+ daily events</span>
+<span class="tok-ty">@KafkaListener</span>(topics = <span class="tok-str">"member.personalization.events"</span>, concurrency = <span class="tok-str">"12"</span>)
+<span class="tok-kw">public void</span> <span class="tok-fn">onMemberEvent</span>(<span class="tok-ty">ConsumerRecord</span>&lt;<span class="tok-ty">String</span>, <span class="tok-ty">Event</span>&gt; rec, <span class="tok-ty">Acknowledgment</span> ack) {
+    <span class="tok-ty">Decision</span> decision = rulesEngine.<span class="tok-fn">evaluate</span>(rec.value()); <span class="tok-com">// 6.9x ROI rules core</span>
+    docInjector.<span class="tok-fn">publishContract</span>(decision);                 <span class="tok-com">// single source of truth</span>
+    ack.<span class="tok-fn">acknowledge</span>();                                    <span class="tok-com">// zero-downtime OpenShift drain</span>
+}`
+    },
+    {
+      id: "ADR-014",
+      status: "SHIPPED · PARETOML",
+      org: "Personal Project · ParetoML",
+      title: "Restatement-Safe Point-in-Time Data & Self-Healing WAL SQLite Daemon",
+      outcome: "~2,500 equities · 20-check release gate · 1,100+ CI tests · 24 ADRs",
+      problem:
+        "Multi-vendor equity datasets (SEC XBRL, WRDS, FINRA, FMP) suffer from identifier drift, survivorship bias, and financial restatements — while live trading daemons must survive database corruption and broker drift safely.",
+      invariants:
+        "Strict restatement-safe as-of joins with delisting history, train-vs-live feature parity tests, idempotent daily P&L, cash/drawdown guardrails, and an immediate kill switch.",
+      tradeoffs:
+        "Selected Dockerized APScheduler + WAL-mode SQLite with automatic corruption quarantine & rebuild over a heavy external cluster — minimizing ops footprint while keeping EOD broker reconciliation deterministic.",
+      verification:
+        "Every config-driven PyTorch multi-task artifact is versioned and gated by a 20-check evaluation suite, backed by 1,100+ automated tests in CI, 24 ADRs, and a FastAPI + React live dashboard.",
+      codeFile: "pit_as_of_guard.py (illustrative pattern)",
+      codeLang: "Python / SQLite WAL",
+      codeHtml: `<span class="tok-com"># Illustrative restatement-safe point-in-time join &amp; WAL self-heal</span>
+<span class="tok-kw">def</span> <span class="tok-fn">load_as_of_snapshot</span>(as_of_date, universe_parquet):
+    <span class="tok-kw">return</span> (
+        universe_parquet
+        .<span class="tok-fn">filter</span>(filed_at &lt;= as_of_date)   <span class="tok-com"># zero look-ahead bias on restatements</span>
+        .<span class="tok-fn">include_delisted</span>(as_of_date)     <span class="tok-com"># eliminates survivorship bias (~2,500 equities)</span>
+        .<span class="tok-fn">verify_feature_parity</span>(live=True) <span class="tok-com"># gated by 20-check eval + 1,100+ CI tests</span>
+    )
+
+<span class="tok-kw">def</span> <span class="tok-fn">ensure_wal_integrity</span>(db_path, broker_eod):
+    <span class="tok-kw">if not</span> <span class="tok-fn">pragma_integrity_ok</span>(db_path):
+        <span class="tok-fn">quarantine_and_rebuild</span>(db_path, reconcile_with=broker_eod)`
+    }
+  ],
+
   /**
    * Interactive "Flagship Systems" architecture explorer on Home & Projects
    */

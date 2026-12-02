@@ -276,6 +276,7 @@
       { label: "Go to Tech Stack & Radar", meta: "Rust · Python · Java · MCP", action: () => (window.location.href = "techstack.html") },
       { label: "Go to Education", meta: "UT Austin · TXST · ACC", action: () => (window.location.href = "education.html") },
       { label: "Open Executive Resume View / Print PDF", meta: "1-Page Brief", action: () => openResumeModal() },
+      { label: "Read Engineering RFCs & ADRs", meta: "RFC-001 · ADR-014", action: () => (window.location.href = "index.html#rfcs") },
       { label: "Lab: Ruby → Rust Parity Verifier", meta: "Interactive Simulator", action: () => jumpToLab("parity") },
       { label: "Lab: 20-Tool MCP & AI Triage Console", meta: "Interactive Console", action: () => jumpToLab("mcp") },
       { label: "Lab: 100M+ Kafka & OpenShift Rollout", meta: "Interactive Simulator", action: () => jumpToLab("kafka") },
@@ -595,11 +596,31 @@
     initCounters
   };
 
+  function initStatusBar() {
+    const page = document.body.getAttribute("data-page") || "home";
+    const route = page === "home" ? "index.html" : `${page}.html`;
+    const barHtml = `
+      <div class="status-bar" aria-label="Portfolio status bar">
+        <div class="status-bar-group">
+          <span class="status-pill-mode">NORMAL</span>
+          <span>branch: awesome</span>
+          <span class="hide-mobile">route: ${route}</span>
+        </div>
+        <div class="status-bar-group">
+          <span class="hide-mobile" style="color:var(--accent-emerald);">● 0 diffs · 0 unplanned downtime</span>
+          <span>⌘K jump</span>
+        </div>
+      </div>
+    `;
+    document.body.insertAdjacentHTML("beforeend", barHtml);
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     renderNavbar();
     initScrollProgress();
     applyTheme(getInitialTheme());
     renderFooter();
+    initStatusBar();
     initResumeModal();
     initCommandPalette();
     initSpotlightCards();

@@ -16,6 +16,7 @@
     let activeTab = "parity";
     let parityScenario = "clean";
     let parityTimer = null;
+    let labRafId = null;
     let pitStep = 2;
 
     let kafkaState = {
@@ -52,6 +53,127 @@
         clearInterval(parityTimer);
         parityTimer = null;
       }
+      if (labRafId) {
+        cancelAnimationFrame(labRafId);
+        labRafId = null;
+      }
+    }
+
+    function drawParityConvergenceCanvas(canvas, scenarioKey) {
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      const w = rect.width || 460;
+      const h = rect.height || 118;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const midY = h * 0.52;
+      ctx.clearRect(0, 0, w, h);
+
+      // Zero-diff reference line
+      ctx.strokeStyle = "rgba(16, 185, 129, 0.45)";
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(12, midY);
+      ctx.lineTo(w - 12, midY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Labels
+      ctx.fillStyle = "rgba(161, 161, 170, 0.85)";
+      ctx.font = "10px JetBrains Mono, monospace";
+      ctx.fillText("Δ = 0.0000 (Exact Parity)", 14, 16);
+      ctx.fillText(scenarioKey === "clean" ? "6,966 live events · 0 diffs" : scenarioKey === "float" ? "384K+ rates converged to 0" : "1 state log defect exposed", w - 190, 16);
+
+      const count = 42;
+      for (let i = 0; i < count; i++) {
+        const x = 18 + (i / (count - 1)) * (w - 36);
+        let offset = 0;
+        let color = "#10b981";
+        if (scenarioKey === "float" && i < 16) {
+          offset = Math.sin(i * 1.3) * (18 * (1 - i / 16));
+          color = "#f97316";
+        } else if (scenarioKey === "defect" && i >= 18 && i <= 21) {
+          offset = -24;
+          color = "#f97316";
+        }
+        const y = midY + offset;
+        ctx.beginPath();
+        ctx.fillStyle = color;
+        ctx.arc(x, y, offset !== 0 ? 3.5 : 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function startKafkaOscilloscope(canvas, getMigrating) {
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      const w = rect.width || 460;
+      const h = rect.height || 118;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      let phase = 0;
+
+      function tick() {
+        ctx.clearRect(0, 0, w, h);
+        const migrating = getMigrating();
+
+        // Grid lines
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
+        ctx.lineWidth = 1;
+        [0.28, 0.56, 0.84].forEach((r) => {
+          ctx.beginPath();
+          ctx.moveTo(0, h * r);
+          ctx.lineTo(w, h * r);
+          ctx.stroke();
+        });
+
+        // Kafka throughput stream wave
+        const grad = ctx.createLinearGradient(0, 0, w, 0);
+        grad.addColorStop(0, migrating ? "#f97316" : "#38bdf8");
+        grad.addColorStop(1, "#10b981");
+
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 4) {
+          const amp = migrating ? 15 : 10;
+          const y = h * 0.42 + Math.sin(x * 0.03 + phase) * amp + Math.cos(x * 0.07 - phase * 1.5) * 4;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        // Zero-downtime flat line
+        ctx.beginPath();
+        ctx.strokeStyle = "#10b981";
+        ctx.lineWidth = 1.6;
+        ctx.moveTo(0, h - 18);
+        ctx.lineTo(w, h - 18);
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(161, 161, 170, 0.9)";
+        ctx.font = "10px JetBrains Mono, monospace";
+        ctx.fillText("THROUGHPUT: 100M+ MSGS/DAY (14M+ MEMBERS)", 12, 16);
+        ctx.fillStyle = "#10b981";
+        ctx.fillText("UNPLANNED DOWNTIME: 0.00%", 12, h - 6);
+
+        if (!reduced) {
+          phase += 0.055;
+          labRafId = requestAnimationFrame(tick);
+        }
+      }
+
+      tick();
     }
 
     function render() {
@@ -228,9 +350,10 @@
 
           <div class="lab-panel">
             <div class="lab-panel-title">
-              <span>Simulated Audit Log · Ruby vs. Rust</span>
+              <span>Parity Convergence Plot &amp; Audit Log</span>
               <span id="parityCounter" style="color:var(--accent-cyan);">0 / ${sc.events.length} checks</span>
             </div>
+            <canvas id="parityPlotCanvas" class="lab-canvas" aria-label="Ruby vs Rust parity convergence scatter plot"></canvas>
             <div class="parity-stream" id="parityStreamBox"></div>
           </div>
         </div>
@@ -277,6 +400,7 @@
       }
 
       body.querySelector("#replayParityBtn").addEventListener("click", playStream);
+      drawParityConvergenceCanvas(body.querySelector("#parityPlotCanvas"), parityScenario);
       playStream();
     }
 
@@ -480,6 +604,7 @@
               <span>${kafkaState.stage}</span>
               <span class="tag tag-accent-emerald">${kafkaState.downtime}</span>
             </div>
+            <canvas id="kafkaScopeCanvas" class="lab-canvas" aria-label="Kafka stream throughput oscilloscope"></canvas>
 
             <div class="kafka-partitions">
               ${kafkaState.partitions
@@ -533,6 +658,8 @@
         kafkaState.log = "Configurable Documentation-Injection Tool: serves as a single source of truth for distributed front-end consumers alongside the 6.9x ROI Personalization Rules Engine.";
         renderKafkaLab(body);
       });
+
+      startKafkaOscilloscope(body.querySelector("#kafkaScopeCanvas"), () => kafkaState.migrating);
     }
 
     /* ---------------- MODE 4: PARETOML PIT & SELF-HEALING DAEMON ---------------- */
@@ -591,6 +718,38 @@
               <div class="pit-box leaked">
                 <div style="color:#fb7185;font-weight:700;margin-bottom:6px;">✕ Naive Pipeline</div>
                 <div style="color:var(--text-secondary);">${cur.naive}</div>
+              </div>
+            </div>
+
+            <div class="lab-panel">
+              <div class="lab-panel-title">
+                <span>2D Bitemporal Matrix (Knowledge Date vs. Effective Period)</span>
+                <span style="color:var(--accent-emerald);">As-Of Safe</span>
+              </div>
+              <div class="bitemporal-grid" aria-label="Bitemporal point-in-time matrix">
+                <div class="bt-head"></div>
+                <div class="bt-head">Q1 Eff</div>
+                <div class="bt-head">Q2 Eff</div>
+                <div class="bt-head">Q3 Eff</div>
+                <div class="bt-head">Q4 Eff</div>
+
+                <div class="bt-row-label">Know T1</div>
+                <div class="bt-cell valid">v1 OK</div>
+                <div class="bt-cell blocked">future</div>
+                <div class="bt-cell blocked">future</div>
+                <div class="bt-cell blocked">future</div>
+
+                <div class="bt-row-label">Know T2</div>
+                <div class="bt-cell valid">v1 OK</div>
+                <div class="bt-cell valid">v1 OK</div>
+                <div class="bt-cell blocked">future</div>
+                <div class="bt-cell blocked">future</div>
+
+                <div class="bt-row-label">Know T3</div>
+                <div class="bt-cell restated">v2 Rest.</div>
+                <div class="bt-cell valid">v1 OK</div>
+                <div class="bt-cell valid">Delist OK</div>
+                <div class="bt-cell blocked">future</div>
               </div>
             </div>
           </div>
